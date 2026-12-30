@@ -48,26 +48,11 @@
 1. [**最新版の DMG をダウンロード**](https://github.com/lynox-llc/Window-Memory/releases)して開く
 2. `Window Memory` を `Applications` フォルダへドラッグ
 
-### 🔑 初回起動の手順（重要）
+### 🔑 初回起動
 
-このアプリはApple署名を行っていないため、初回のみセキュリティ確認を通す操作が必要です。
-（2回目以降は普通にダブルクリックで起動できます）
+`アプリケーション` フォルダの **Window Memory** をダブルクリックし、確認画面が出たら **【開く】** をクリックします。
 
-1. `アプリケーション` フォルダの **Window Memory をダブルクリック**
-   → 「開発元を確認できないため開けません」と表示されます（**正常です**）
-2. **システム設定 →「プライバシーとセキュリティ」** を開き、下へスクロール
-3. 「"Window Memory"は開発元を確認できないためブロックされました」の横の **【このまま開く】** をクリック
-4. 確認ダイアログでもう一度 **【開く】** をクリック
-
-> [!WARNING]
-> **macOS 15 (Sequoia) 以降では、右クリック →「開く」では開けません。** 必ず上記3の **【このまま開く】** をお使いください。
-
-> [!TIP]
-> DMG内の **「かんたんインストール.command」** を使うと、この手順を自動化できます。
-> どうしても開けない場合は、ターミナルで次の1行を実行すると確実です：
-> ```bash
-> xattr -dr com.apple.quarantine "/Applications/Window Memory.app"
-> ```
+v1.3.1 以降は、LYNOX LIMITED LIABILITY COMPANY の Developer ID で署名し、Apple の公証を受けています。
 
 ### アクセシビリティを許可（必須）
 
@@ -76,7 +61,7 @@
 **システム設定 →「プライバシーとセキュリティ」→「アクセシビリティ」→ Window Memory をオン**
 
 > [!NOTE]
-> アプリを**更新した場合は、以前の許可が無効になることがあります。** その場合はリストから一度「−」で削除し、「＋」で `/Applications/Window Memory.app` を追加し直してください。
+> **v1.3 以前から更新した場合は、署名が変わるため、許可の設定をやり直す必要があります。** リストから一度「−」で削除し、「＋」で `/Applications/Window Memory.app` を追加し直してください。
 
 ## 🚀 使い方
 
@@ -96,7 +81,8 @@ macOS の Accessibility API（`AXUIElement`）で各アプリのウィンドウ�
 
 ```bash
 bash build.sh                     # build/Window Memory.app を生成（universal binary）
-bash make-dmg.sh                  # 配布用 DMG を ~/Downloads に作成
+bash release.sh                   # 署名・公証済みの配布用 DMG を build/ に作成（LYNOX の証明書が必要）
+bash make-dmg.sh                  # 署名なしの DMG を ~/Downloads に作成（開発・テスト用）
 bash fix-accessibility.sh         # 再インストールして古いアクセシビリティ許可をリセット
 ```
 
@@ -107,7 +93,7 @@ bash fix-accessibility.sh         # 再インストールして古いアクセ�
 | `Sources/main.swift` | アプリ本体（メニューバーUI + ウィンドウ制御 + 永続化） |
 | `Info.plist` | バンドル設定（`LSUIElement` = メニューバー常駐） |
 | `build.sh` | ビルド & `.app` 化 |
-| `make-dmg.sh` | 配布用DMG作成 |
+| `make-dmg.sh` | 署名なしDMGの作成（開発・テスト用） |
 | `fix-accessibility.sh` | 再インストール & アクセシビリティ許可のリセット |
 | `make_icon.swift` | アプリアイコン生成 |
 | `release.sh` | Developer ID 署名・公証（配布用） |
@@ -117,13 +103,13 @@ bash fix-accessibility.sh         # 再インストールして古いアクセ�
 <details>
 <summary>「開発元を確認できないため開けません」と出ます</summary>
 
-正常です。上記「初回起動の手順」の **【このまま開く】** をお使いください。Apple署名（公証）を行っていないための表示で、アプリの安全性とは別の話です。
+v1.3 以前の版は Apple の公証を受けていないため、この表示が出ます。[最新版](https://github.com/lynox-llc/Window-Memory/releases)をダウンロードしてください。
 </details>
 
 <details>
 <summary>アクセシビリティを許可したのに保存できません</summary>
 
-アプリを更新すると以前の許可が無効になることがあります。メニューの **「アクセシビリティを診断…」** で「実際のウィンドウ取得」が0個の場合は、設定でWindow Memoryを一度削除して追加し直してください。
+v1.3 以前から更新すると、署名が変わるため以前の許可が無効になります。メニューの **「アクセシビリティを診断…」** で「実際のウィンドウ取得」が0個の場合は、設定でWindow Memoryを一度削除して追加し直してください。
 </details>
 
 <details>

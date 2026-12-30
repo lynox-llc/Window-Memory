@@ -1,92 +1,87 @@
 import Cocoa
+import SwiftUI
 
-// Renders the Window Memory app icon at a given pixel size.
-func renderIcon(size: CGFloat) -> NSBitmapImageRep {
+// Window Memory のアプリアイコンを描く。
+// 図柄: 並んだウィンドウの中で、ずれた1枚（オレンジ）が元の場所（点線の枠）へ戻るところ。
+// 使い方: swiftc make_icon.swift -o make_icon && ./make_icon AppIcon.iconset
+//         iconutil -c icns AppIcon.iconset -o AppIcon.icns
+//         cp AppIcon.iconset/icon_128x128@2x.png icon.png
+
+func color(_ hex: Int, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
+            blue: CGFloat(hex & 255) / 255, alpha: alpha)
+}
+
+func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath {
+    RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: r).cgPath
+}
+
+// 1024×1024・左上原点の座標で描き、指定サイズに縮める。
+func renderIcon(size px: Int) -> NSBitmapImageRep {
     let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(size), pixelsHigh: Int(size),
+        bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    rep.size = NSSize(width: size, height: size)
+    let ctx = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+    let scale = CGFloat(px) / 1024
+    ctx.translateBy(x: 0, y: CGFloat(px))
+    ctx.scaleBy(x: scale, y: -scale)
 
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let ctx = NSGraphicsContext.current!.cgContext
-
-    let s = size
-
-    // --- Rounded-square background (macOS-style continuous corner) ---
-    let margin = s * 0.06
-    let rect = NSRect(x: margin, y: margin, width: s - margin * 2, height: s - margin * 2)
-    let radius = rect.width * 0.2237
-    let bg = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
-    bg.addClip()
-
-    // Indigo → violet gradient.
-    let grad = NSGradient(colors: [
-        NSColor(calibratedRed: 0.40, green: 0.47, blue: 1.00, alpha: 1),
-        NSColor(calibratedRed: 0.35, green: 0.24, blue: 0.78, alpha: 1),
-    ])!
-    grad.draw(in: rect, angle: -90)
-
-    // Soft top highlight.
-    let hi = NSGradient(colors: [
-        NSColor(white: 1, alpha: 0.18),
-        NSColor(white: 1, alpha: 0.0),
-    ])!
-    hi.draw(in: NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2), angle: -90)
-
-    // --- Overlapping "window" cards to convey saved layout ---
-    func card(_ r: NSRect, fill: NSColor, bar: NSColor, shadow: Bool) {
+    func fill(_ p: CGPath, _ c: CGColor, shadow: CGFloat = 0, blur: CGFloat = 0, dy: CGFloat = 0) {
         ctx.saveGState()
-        if shadow {
-            ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.012),
-                          blur: s * 0.03,
-                          color: NSColor(white: 0, alpha: 0.28).cgColor)
+        if shadow > 0 {
+            ctx.setShadow(offset: CGSize(width: 0, height: -dy * scale), blur: blur * scale, color: color(0, shadow))
         }
-        let rad = r.width * 0.13
-        let path = NSBezierPath(roundedRect: r, xRadius: rad, yRadius: rad)
-        fill.setFill(); path.fill()
+        ctx.addPath(p); ctx.setFillColor(c); ctx.fillPath()
         ctx.restoreGState()
-
-        // Title bar.
-        let barH = r.height * 0.22
-        let barRect = NSRect(x: r.minX, y: r.maxY - barH, width: r.width, height: barH)
-        let barPath = NSBezierPath(roundedRect: barRect, xRadius: r.width * 0.13, yRadius: r.width * 0.13)
-        // Clip bottom corners square by overlaying a rect.
-        bar.setFill(); barPath.fill()
-        NSBezierPath(rect: NSRect(x: r.minX, y: r.maxY - barH, width: r.width, height: barH * 0.5)).fill()
-
-        // Traffic-light dots (only when large enough to read).
-        if r.width > s * 0.18 {
-            let d = barH * 0.32
-            let cy = r.maxY - barH / 2 - d / 2
-            let colors = [NSColor(red: 1, green: 0.37, blue: 0.34, alpha: 1),
-                          NSColor(red: 1, green: 0.74, blue: 0.18, alpha: 1),
-                          NSColor(red: 0.24, green: 0.80, blue: 0.32, alpha: 1)]
-            for (i, c) in colors.enumerated() {
-                let x = r.minX + barH * 0.5 + CGFloat(i) * d * 1.7
-                c.setFill()
-                NSBezierPath(ovalIn: NSRect(x: x, y: cy, width: d, height: d)).fill()
-            }
-        }
+    }
+    func gradient(_ p: CGPath, _ top: CGColor, _ bottom: CGColor, _ y0: CGFloat, _ y1: CGFloat) {
+        ctx.saveGState()
+        ctx.addPath(p); ctx.clip()
+        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                           colors: [top, bottom] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: y0), end: CGPoint(x: 0, y: y1),
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
     }
 
-    // Back card (offset, translucent).
-    let cw = s * 0.42, ch = s * 0.34
-    card(NSRect(x: s * 0.30, y: s * 0.40, width: cw, height: ch),
-         fill: NSColor(white: 1, alpha: 0.45),
-         bar: NSColor(white: 1, alpha: 0.55), shadow: false)
+    // 地（macOS標準の余白と角丸）
+    let base = rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 186)
+    fill(base, color(0x12151D), shadow: 0.3, blur: 24, dy: 12)
+    gradient(base, color(0x2B3242), color(0x12151D), 100, 924)
+    ctx.saveGState()
+    ctx.addPath(base); ctx.clip()
+    ctx.addPath(base); ctx.setStrokeColor(color(0xFFFFFF, 0.24)); ctx.setLineWidth(7); ctx.strokePath()
+    ctx.restoreGState()
 
-    // Front card (solid white).
-    card(NSRect(x: s * 0.24, y: s * 0.26, width: cw, height: ch),
-         fill: NSColor(white: 1, alpha: 0.98),
-         bar: NSColor(calibratedRed: 0.90, green: 0.92, blue: 0.98, alpha: 1), shadow: true)
+    // 元の場所にあるウィンドウ
+    fill(rounded(CGRect(x: 222, y: 232, width: 322, height: 560), 52), color(0xF4F1EA))
+    fill(rounded(CGRect(x: 574, y: 232, width: 228, height: 264), 52), color(0x8D97AB))
 
-    NSGraphicsContext.restoreGraphicsState()
+    // 戻る先の枠（小さいサイズでは点線がつぶれるため省く）
+    let slot = CGRect(x: 574, y: 528, width: 228, height: 264)
+    fill(rounded(slot, 52), color(0xFFFFFF, 0.07))
+    if px > 32 {
+        ctx.saveGState()
+        ctx.addPath(rounded(slot.insetBy(dx: 6, dy: 6), 46))
+        ctx.setStrokeColor(color(0xFFFFFF, 0.38)); ctx.setLineWidth(12)
+        ctx.setLineCap(.round); ctx.setLineDash(phase: 0, lengths: [30, 26])
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
+    // 戻ろうとしているウィンドウ
+    ctx.saveGState()
+    ctx.translateBy(x: 724, y: 688)
+    ctx.rotate(by: 0.17)
+    let moving = rounded(CGRect(x: -114, y: -132, width: 228, height: 264), 52)
+    fill(moving, color(0xFF7A3D), shadow: 0.5, blur: 46, dy: 20)
+    gradient(moving, color(0xFF9A52), color(0xFF6231), -132, 132)
+    ctx.restoreGState()
+
     return rep
 }
 
-// --- Emit the iconset ---
 let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon.iconset"
 try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
 
@@ -99,8 +94,7 @@ let specs: [(px: Int, name: String)] = [
 ]
 
 for spec in specs {
-    let rep = renderIcon(size: CGFloat(spec.px))
-    let data = rep.representation(using: .png, properties: [:])!
+    let data = renderIcon(size: spec.px).representation(using: .png, properties: [:])!
     try! data.write(to: URL(fileURLWithPath: "\(outDir)/\(spec.name)"))
 }
 print("wrote \(specs.count) images to \(outDir)")
