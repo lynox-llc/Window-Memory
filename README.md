@@ -110,6 +110,14 @@ v1.3 以前の版は Apple の公証を受けていないため、この表示�
 <summary>アクセシビリティを許可したのに保存できません</summary>
 
 v1.3 以前から更新すると、署名が変わるため以前の許可が無効になります。メニューの **「アクセシビリティを診断…」** で「実際のウィンドウ取得」が0個の場合は、設定でWindow Memoryを一度削除して追加し直してください。
+
+それでも直らない場合は、Window Memory を終了し、ターミナルで次の1行を実行して以前の許可をリセットします。
+
+```bash
+tccutil reset Accessibility com.windowmemory.app
+```
+
+そのあと Window Memory を起動し、アクセシビリティでもう一度オンにしてください。リセットされるのは Window Memory の許可だけで、保存済みの配置は消えません。
 </details>
 
 <details>
